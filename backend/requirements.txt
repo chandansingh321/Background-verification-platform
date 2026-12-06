@@ -1,0 +1,14 @@
+# Web framework. Pydantic is installed with FastAPI.
+fastapi==0.165.2
+# ASGI server with reload support for local development.
+uvicorn[standard]==0.55.0
+# Reads configuration from the environment and backend/.env.
+pydantic-settings==2.16.4
+# PyMongo's async client. Motor is not used; it is no longer the maintained option.
+pymongo==4.20.2
+pwdlib[argon2]==0.4.2
+pyjwt==2.15.1
+python-multipart==0.0.34
+email-validator==2.4.0
+boto3==1.44.19
+aio-pika==10.2.3

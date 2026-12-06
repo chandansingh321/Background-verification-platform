@@ -1,0 +1,4 @@
+-r requirements.txt
+pytest==9.2.0
+# Starlette's TestClient imports httpx2. The older httpx package is only a fallback.
+httpx2==2.18.0
