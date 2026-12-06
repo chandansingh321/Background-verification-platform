@@ -64,8 +64,11 @@ class Settings(BaseSettings):
     outbox_relay_seconds: int = 5
     worker_count: int = 2
 
+    ai_provider: str = "auto"
     openai_api_key: str = ""
     openai_model: str = "gpt-4o-mini"
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-3.5-flash-lite"
 
     @field_validator("log_level")
     @classmethod
@@ -86,6 +89,14 @@ class Settings(BaseSettings):
         if value not in {"", "local", "s3"}:
             raise ValueError("STORAGE_BACKEND must be local, s3, or empty.")
         return value
+
+    @field_validator("ai_provider")
+    @classmethod
+    def validate_ai_provider(cls, value: str) -> str:
+        normalized = value.strip().lower()
+        if normalized not in {"", "auto", "openai", "gemini", "none"}:
+            raise ValueError("AI_PROVIDER must be auto, openai, gemini, or none.")
+        return normalized or "auto"
 
     @property
     def cors_origin_list(self) -> list[str]:

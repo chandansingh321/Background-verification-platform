@@ -62,7 +62,7 @@ source ../backend/.venv/bin/activate
 python -m app.main
 ```
 
-The worker consumes the `document.process` queue. It reads text from digital PDFs with PyMuPDF. Install PaddleOCR in the same virtualenv when you also need to read scanned PDFs or images. OpenAI is used only when `OPENAI_API_KEY` is set and a document needs an extra explanation.
+The worker consumes the `document.process` queue. It reads text from digital PDFs with PyMuPDF. Install PaddleOCR in the same virtualenv when you also need to read scanned PDFs or images. AI explanations run when `GEMINI_API_KEY` or `OPENAI_API_KEY` is set (controlled by `AI_PROVIDER=auto|gemini|openai|none`) and a document needs an extra explanation.
 
 ## 3. Start the website
 

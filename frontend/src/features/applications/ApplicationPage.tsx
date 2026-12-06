@@ -5,7 +5,7 @@ import { Link } from "react-router";
 import { LoadingSpinner } from "@/components/common/LoadingSpinner";
 import { PageHeader } from "@/components/common/PageHeader";
 import { StatusBadge } from "@/components/common/StatusBadge";
-import { visibleApplicationStatus } from "@/constants/documents";
+import { documentStillProcessing, visibleApplicationStatus } from "@/constants/documents";
 import { ProfileCard } from "@/features/applications/ProfileCard";
 import { useApplicantSession } from "@/hooks/useApplicantSession";
 import { AppShell } from "@/layouts/AppShell";
@@ -14,7 +14,14 @@ import { fetchHome } from "@/services/records";
 
 export function ApplicationPage() {
   const { signOut } = useApplicantSession();
-  const home = useQuery({ queryKey: ["applicant", "home"], queryFn: fetchHome });
+  const home = useQuery({
+    queryKey: ["applicant", "home"],
+    queryFn: fetchHome,
+    refetchInterval: (query) => {
+      const docs = query.state.data?.application?.documents ?? [];
+      return docs.some((item) => documentStillProcessing(item.status)) ? 2000 : false;
+    },
+  });
 
   useEffect(() => {
     if (home.isError && isUnauthorized(home.error)) {
@@ -45,7 +52,12 @@ export function ApplicationPage() {
             <ul className="space-y-2">
               {application.documents.map((document) => (
                 <li key={document.id} className="flex items-center justify-between gap-3 rounded-xl bg-white px-4 py-3 ring-1 ring-line">
-                  <span className="text-sm font-medium">{document.original_filename}</span>
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-medium">{document.original_filename}</span>
+                    {document.status === "FAILED" && document.failure_reason ? (
+                      <span className="mt-1 block text-xs text-danger">{document.failure_reason}</span>
+                    ) : null}
+                  </span>
                   <StatusBadge status={document.status} />
                 </li>
               ))}

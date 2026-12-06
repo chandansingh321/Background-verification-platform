@@ -10,7 +10,7 @@ from app.ai import recommend
 from app.config import Settings, get_settings
 from app.extraction import extract_fields
 from app.masking import mask_sensitive_text
-from app.ocr import read_document
+from app.ocr import read_document_async
 from app.validation import validate_document
 
 logger = logging.getLogger("worker")
@@ -77,7 +77,7 @@ async def process_payload(database: Any, payload: dict[str, Any]) -> None:
             )
     try:
         data = await _read_bytes(settings, document["storage_key"])
-        text = await asyncio.to_thread(read_document, data, document["content_type"])
+        text = await read_document_async(data, document["content_type"], settings=settings)
         # Field extraction masks identity numbers. The saved text is masked too.
         fields = extract_fields(document["category"], document["document_type"], text)
         masked = mask_sensitive_text(text)

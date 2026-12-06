@@ -46,7 +46,14 @@ function UploadPanel({ title, options, value, disabled, blockedMessage, onType, 
 export function ApplyPage() {
   const { signOut } = useApplicantSession();
   const client = useQueryClient();
-  const home = useQuery({ queryKey: homeKey, queryFn: fetchHome });
+  const home = useQuery({
+    queryKey: homeKey,
+    queryFn: fetchHome,
+    refetchInterval: (query) => {
+      const docs = query.state.data?.application?.documents ?? [];
+      return docs.some((item) => documentStillProcessing(item.status)) ? 2000 : false;
+    },
+  });
   const [identityType, setIdentityType] = useState(IDENTITY_TYPES[0].value);
   const [addressType, setAddressType] = useState(ADDRESS_TYPES[0].value);
   const [educationType, setEducationType] = useState(EDUCATION_TYPES[0].value);

@@ -21,6 +21,9 @@ export function DocumentList({ documents, removable, onRemove }: DocumentListPro
             <span className="mt-0.5 block text-muted">
               {document.category} · {documentTypeLabel(document.document_type)}
             </span>
+            {document.status === "FAILED" && document.failure_reason ? (
+              <span className="mt-1 block text-xs text-danger">{document.failure_reason}</span>
+            ) : null}
           </span>
           <span className="flex shrink-0 items-center gap-3">
             <StatusBadge status={document.status} />

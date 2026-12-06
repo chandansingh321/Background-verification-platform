@@ -2,3 +2,4 @@
 # PDF text and page rendering. PaddleOCR is optional and used when installed.
 pymupdf==2.2
 openai==3.65.0
+google-genai==3.7.0
