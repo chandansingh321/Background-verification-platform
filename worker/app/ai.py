@@ -1,3 +1,4 @@
+import asyncio
 import base64
 import json
 import logging
@@ -10,6 +11,9 @@ from app.config import Settings
 from app.masking import mask_sensitive_text
 
 logger = logging.getLogger("worker")
+
+_AI_MAX_ATTEMPTS = 3
+_AI_RETRY_BASE_SECONDS = 1.0
 
 _SYSTEM_PROMPT = (
     "You help an examiner review a document. "
@@ -147,6 +151,40 @@ _VISION_OCR_PROVIDERS: dict[str, Callable[[str, str, list[bytes], str], Awaitabl
 }
 
 
+async def _call_with_retries(call: Callable[[], Awaitable[str]], *, provider: str) -> str:
+    """Retry transient provider failures such as 503/429 with exponential backoff."""
+    for attempt in range(_AI_MAX_ATTEMPTS):
+        try:
+            return await call()
+        except Exception as exc:
+            if not _is_retryable(exc) or attempt == _AI_MAX_ATTEMPTS - 1:
+                raise
+            delay = _AI_RETRY_BASE_SECONDS * (2**attempt)
+            logger.warning(
+                "Transient AI error for provider %s (%s); retrying in %.1fs",
+                provider,
+                type(exc).__name__,
+                delay,
+            )
+            await asyncio.sleep(delay)
+    raise AssertionError("unreachable")
+
+
+def _is_retryable(exc: Exception) -> bool:
+    status = getattr(exc, "status_code", None) or getattr(exc, "code", None)
+    if isinstance(status, int) and (status == 429 or status >= 500):
+        return True
+    if isinstance(exc, (TimeoutError, ConnectionError)):
+        return True
+    return type(exc).__name__ in {
+        "ServerError",
+        "RateLimitError",
+        "InternalServerError",
+        "APIConnectionError",
+        "APITimeoutError",
+    }
+
+
 async def extract_text_from_images(
     settings: Settings,
     images: list[bytes],
@@ -161,7 +199,10 @@ async def extract_text_from_images(
         return None
     provider, api_key, model = resolved
     try:
-        return await _VISION_OCR_PROVIDERS[provider](api_key, model, images, mime_type)
+        return await _call_with_retries(
+            lambda: _VISION_OCR_PROVIDERS[provider](api_key, model, images, mime_type),
+            provider=provider,
+        )
     except Exception as exc:
         logger.warning("Vision OCR failed for provider %s: %s", provider, type(exc).__name__)
         raise RuntimeError(f"Could not read scanned document with {provider} ({type(exc).__name__}).") from exc
@@ -215,7 +256,10 @@ async def recommend(
         }
     )
     try:
-        raw_content = await _PROVIDERS[provider](api_key, model, user_payload)
+        raw_content = await _call_with_retries(
+            lambda: _PROVIDERS[provider](api_key, model, user_payload),
+            provider=provider,
+        )
         return _parse_recommendation(raw_content)
     except Exception as exc:
         logger.warning("AI analysis failed for provider %s: %s", provider, type(exc).__name__)

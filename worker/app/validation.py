@@ -2,13 +2,13 @@ import re
 from datetime import UTC, datetime
 
 _KEYWORDS = {
-    "aadhaar_card": ("aadhaar", "aadhar", "uidai"),
+    "aadhaar_card": ("aadhaar", "aadhar", "uidai", "unique identification"),
     "pan_card": ("income tax", "permanent account"),
     "passport": ("passport",),
     "voter_id": ("election", "voter"),
     "driving_licence": ("driving", "licence", "license"),
-    "tenth": ("secondary", "matric", "class x", "10th"),
-    "twelfth": ("senior secondary", "class xii", "12th", "intermediate"),
+    "tenth": ("secondary", "matric", "class x", "10th", "high school"),
+    "twelfth": ("senior secondary", "class xii", "12th", "intermediate", "higher secondary"),
     "diploma": ("diploma",),
     "graduation": ("bachelor", "graduation", "degree"),
     "post_graduation": ("master", "post graduate", "postgraduate"),

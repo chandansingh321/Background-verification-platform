@@ -184,3 +184,30 @@ def test_vision_ocr_error_is_wrapped_in_runtime_error(monkeypatch: Any) -> None:
                 mime_type="image/png",
             )
         )
+
+
+def test_vision_ocr_retries_transient_server_error(monkeypatch: Any) -> None:
+    class ServerError(Exception):
+        status_code = 503
+
+    attempts = 0
+
+    async def flaky_gemini(api_key: str, model: str, images: list[bytes], mime_type: str) -> str:
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            raise ServerError("503 Service Unavailable")
+        return "Board of School Education Uttarakhand\n2018"
+
+    monkeypatch.setattr(ai, "_AI_RETRY_BASE_SECONDS", 0.0)
+    monkeypatch.setitem(ai._VISION_OCR_PROVIDERS, "gemini", flaky_gemini)
+
+    text = asyncio.run(
+        ai.extract_text_from_images(
+            _settings(gemini_api_key="AQ.client-key"),
+            [b"\x89PNG\r\n\x1a\n1234"],
+            mime_type="image/png",
+        )
+    )
+    assert attempts == 2
+    assert text == "Board of School Education Uttarakhand\n2018"

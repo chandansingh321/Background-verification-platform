@@ -207,7 +207,8 @@ export function ApplicationDetailPage() {
   const { applicationId = "" } = useParams();
   const client = useQueryClient();
   const [comment, setComment] = useState("");
-  const [preview, setPreview] = useState<{ id: string; url: string } | null>(null);
+  const [previews, setPreviews] = useState<Record<string, string>>({});
+  const [loadingPreviewId, setLoadingPreviewId] = useState<string | null>(null);
   const [confirmReject, setConfirmReject] = useState(false);
   const [actionError, setActionError] = useState("");
   const signedIn = Boolean(requireToken());
@@ -247,6 +248,26 @@ export function ApplicationDetailPage() {
       await action();
     } catch (error: unknown) {
       setActionError(errorMessage(error));
+    }
+  }
+
+  async function togglePreview(documentId: string) {
+    if (previews[documentId]) {
+      setPreviews((current) => {
+        const next = { ...current };
+        delete next[documentId];
+        return next;
+      });
+      return;
+    }
+    setLoadingPreviewId(documentId);
+    try {
+      await run(async () => {
+        const url = await fetchPreviewUrl(documentId);
+        setPreviews((current) => ({ ...current, [documentId]: url }));
+      });
+    } finally {
+      setLoadingPreviewId((current) => (current === documentId ? null : current));
     }
   }
 
@@ -300,9 +321,10 @@ export function ApplicationDetailPage() {
             <div className="mt-4 flex flex-wrap gap-2">
               <Button
                 className="bg-white text-ink ring-1 ring-line hover:bg-paper"
-                onClick={() => void run(async () => setPreview({ id: document.id, url: await fetchPreviewUrl(document.id) }))}
+                disabled={loadingPreviewId === document.id}
+                onClick={() => void togglePreview(document.id)}
               >
-                Preview
+                {loadingPreviewId === document.id ? "Loading..." : previews[document.id] ? "Unpreview" : "Preview"}
               </Button>
               <Button disabled={!application.submitted} onClick={() => void run(() => documentDecision.mutateAsync({ id: document.id, decision: "approve", comment }))}>
                 Verify
@@ -315,8 +337,8 @@ export function ApplicationDetailPage() {
                 Reject document
               </Button>
             </div>
-            {preview?.id === document.id ? (
-              <DocumentPreview url={preview.url} contentType={document.content_type} title={document.original_filename} />
+            {previews[document.id] ? (
+              <DocumentPreview url={previews[document.id]} contentType={document.content_type} title={document.original_filename} />
             ) : null}
           </article>
         ))}

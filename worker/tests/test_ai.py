@@ -178,3 +178,37 @@ def test_call_gemini_uses_google_genai_client(monkeypatch: Any) -> None:
     assert recorded["model"] == "gemini-3.5-flash-lite"
     assert recorded["closed"] is True
     assert json.loads(raw) == {"summary": "Looks good to review.", "concerns": []}
+
+
+def test_recommend_retries_transient_server_error(monkeypatch: Any) -> None:
+    class ServerError(Exception):
+        status_code = 503
+
+    attempts = 0
+
+    async def flaky_gemini(api_key: str, model: str, user_payload: str) -> str:
+        nonlocal attempts
+        attempts += 1
+        if attempts < 3:
+            raise ServerError("503 Service Unavailable")
+        return json.dumps({"summary": "Recovered after retry.", "concerns": ["Check board name"]})
+
+    monkeypatch.setattr(ai, "_AI_RETRY_BASE_SECONDS", 0.0)
+    monkeypatch.setitem(ai._PROVIDERS, "gemini", flaky_gemini)
+
+    result = asyncio.run(
+        ai.recommend(
+            _settings(ai_provider="gemini", gemini_api_key="AQ.fake-key"),
+            category="education",
+            document_type="tenth",
+            text="Sample text",
+            fields={},
+            findings=[{"code": "type_uncertain", "message": "Check document type."}],
+        )
+    )
+    assert attempts == 3
+    assert result == {
+        "status": "recommendation",
+        "summary": "Recovered after retry.",
+        "concerns": ["Check board name"],
+    }
